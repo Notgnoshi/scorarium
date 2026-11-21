@@ -9,7 +9,7 @@
             <legend>Publication</legend>
             <input type="hidden" name="subtitle" value="{{ subtitle }}">
             {{ refusals }}
-            <label class="form-label" for="text">ISBN, ISMN, or title</label>
+            <label class="form-label" for="text">ISBN, ISMN, or title <span class="small text-body-secondary">(ISBN gives best results)</span></label>
             {{ text }}
             <div id="candidate-summary" {% if record.is_none() %}hidden{% endif %}>
                 <div class="d-flex align-items-center gap-2 mt-2">
