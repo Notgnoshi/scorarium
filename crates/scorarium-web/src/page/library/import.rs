@@ -91,7 +91,7 @@ async fn render(
         text: Typeahead {
             id: "text".to_owned(),
             name: "text".to_owned(),
-            url: "/api/import/candidates".to_owned(),
+            urls: vec!["/api/import/candidates".to_owned()],
             placeholder: "978-0-486-25978-9".to_owned(),
             value: form.text,
             picked: Some((

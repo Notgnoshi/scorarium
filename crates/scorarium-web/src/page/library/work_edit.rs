@@ -244,7 +244,7 @@ impl Edit {
         Typeahead {
             id: field.to_owned(),
             name: field.to_owned(),
-            url: format!("/api/library/{}/suggest/{field}", self.library),
+            urls: vec![format!("/api/library/{}/suggest/{field}", self.library)],
             placeholder: String::new(),
             value: value.to_owned(),
             picked: None,

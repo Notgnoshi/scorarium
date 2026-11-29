@@ -1,8 +1,5 @@
 {% import "widget/suggestion.html" as suggestion %}
-{% if hits.is_empty() %}
-    {% call suggestion::empty() %}
-    {% endcall %}
-{% else %}
+{% if !hits.is_empty() %}
     {% for hit in hits %}
         {% call suggestion::link(hit.href) %}
             <span class="d-flex align-items-center gap-2">

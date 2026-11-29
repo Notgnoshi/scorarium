@@ -10,7 +10,7 @@
            aria-autocomplete="list"
            aria-controls="{{ id }}-menu"
            aria-expanded="false"
-           data-typeahead="{{ url }}"
+           data-typeahead="{{ urls.join(" ") }}"
            {% if let Some(message) = pick_required %}data-pick-required="{{ message }}"{% endif %}
            {% for (attr, attr_value) in attrs %} {{ attr }}="{{ attr_value }}"{% endfor %}>
     {% if let Some((picked_name, picked_value)) = picked %}

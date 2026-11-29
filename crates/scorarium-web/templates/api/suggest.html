@@ -20,7 +20,4 @@
     {% call suggestion::pick("new", name) %}
         <i class="bi bi-plus-lg" title="Create a new {{ noun }}"></i> New "{{ name }}"
     {% endcall %}
-{% elif entries.is_empty() %}
-    {% call suggestion::empty() %}
-    {% endcall %}
 {% endif %}

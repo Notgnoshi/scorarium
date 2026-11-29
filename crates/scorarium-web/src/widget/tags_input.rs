@@ -19,7 +19,7 @@ impl TagsInput {
         Typeahead {
             id: "tag".to_owned(),
             name: "tag".to_owned(),
-            url: format!("/api/library/{}/suggest/tag", self.library),
+            urls: vec![format!("/api/library/{}/suggest/tag", self.library)],
             placeholder: "Add a tag".to_owned(),
             value: String::new(),
             picked: None,

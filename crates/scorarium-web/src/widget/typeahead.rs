@@ -1,8 +1,8 @@
 use askama::Template;
 
-/// A text input that offers suggestions from a fragment route as the user types
+/// A text input that offers suggestions from fragment routes as the user types
 ///
-/// The fragment route returns HTML fragments, which this [Typeahead] widget knows how to render and
+/// The fragment routes return HTML fragments, which this [Typeahead] widget knows how to render and
 /// act on in combination with `typeahead.js`.
 ///
 /// There are three ways to use a typeahead:
@@ -21,7 +21,6 @@ use askama::Template;
 /// 4. `fill(id, text, fields)` renders a button that, like `pick()`, records `id`, and also writes
 ///    each `(field, value)` of `fields` into the field of the same list entry whose name ends in
 ///    `[field]`
-/// 5. `empty()` renders `No matches`
 #[derive(Debug, Template)]
 #[template(path = "widget/typeahead.html")]
 pub struct Typeahead {
@@ -29,8 +28,8 @@ pub struct Typeahead {
     pub id: String,
     /// The form field name
     pub name: String,
-    /// The route that returns the suggestion fragment for `?q=`
-    pub url: String,
+    /// The routes that return a suggestion fragment for `?q=`
+    pub urls: Vec<String>,
     pub placeholder: String,
     /// The current text
     pub value: String,

@@ -258,7 +258,7 @@ impl EntryInput {
                 id: format!("contributor-{key}-{field}"),
                 refusal: refusals.of(&name).map(str::to_owned),
                 name,
-                url: String::new(),
+                urls: vec![],
                 placeholder: String::new(),
                 value: String::new(),
                 picked: None,
@@ -267,7 +267,7 @@ impl EntryInput {
             }
         };
         let person = entry.saved.is_none().then(|| Typeahead {
-            url: format!("/api/library/{library}/suggest/person"),
+            urls: vec![format!("/api/library/{library}/suggest/person")],
             placeholder: "Person".to_owned(),
             value: entry.name.clone(),
             picked: Some((format!("contributor[{key}][person]"), entry.person.clone())),
@@ -275,7 +275,7 @@ impl EntryInput {
             ..field("name")
         });
         let role = Typeahead {
-            url: format!("/api/library/{library}/suggest/role"),
+            urls: vec![format!("/api/library/{library}/suggest/role")],
             placeholder: "Role".to_owned(),
             value: entry.role.clone(),
             ..field("role")
