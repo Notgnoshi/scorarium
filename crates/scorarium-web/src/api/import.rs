@@ -21,7 +21,10 @@ pub async fn candidates(
     axum::extract::Query(query): axum::extract::Query<Query>,
 ) -> Result<Html<String>> {
     let text = query.q.as_deref().unwrap_or_default();
-    let candidates = match engine.suggest_external(text, SUGGESTION_LIMIT).await {
+    let candidates = match engine
+        .search_external_publications(text, SUGGESTION_LIMIT)
+        .await
+    {
         Ok(candidates) => candidates,
         Err(e) => {
             tracing::warn!("Failed to suggest external candidates for {text:?}: {e}");

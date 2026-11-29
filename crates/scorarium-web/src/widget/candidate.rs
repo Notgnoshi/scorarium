@@ -1,7 +1,7 @@
 use askama::Template;
 use scorarium_engine::entity::EntityKind;
+use scorarium_engine::external::ExternalPublication;
 use scorarium_engine::link::HttpUrl;
-use scorarium_engine::suggest::ExternalCandidate;
 
 #[derive(Template)]
 #[template(path = "widget/candidate.html")]
@@ -18,7 +18,7 @@ impl askama::filters::HtmlSafe for Candidate {}
 
 impl Candidate {
     /// Summarize `candidate`, or return `None` if its record has no page for a publication
-    pub fn new(candidate: &ExternalCandidate) -> Option<Candidate> {
+    pub fn new(candidate: &ExternalPublication) -> Option<Candidate> {
         let record = candidate.record.url(EntityKind::Publication)?;
         let published: Vec<String> = candidate
             .publisher
