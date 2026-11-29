@@ -3,7 +3,7 @@
 | URL                                                                    | Method | Description                   |
 | ---------------------------------------------------------------------- | ------ | ----------------------------- |
 | `/`                                                                    | GET    | Home page listing libraries   |
-| `/api/import/candidates`                                               | GET    | External title candidates     |
+| `/api/import/candidates`                                               | GET    | Publication import candidates |
 | `/api/library/{id}/publication/{publication}/contents/sequence/dialog` | POST   | Open the sequence dialog      |
 | `/api/library/{id}/publication/{publication}/contents/sequence`        | POST   | Draw Contents with a sequence |
 | `/api/library/{id}/publication/{publication}/covers`                   | POST   | Search for more covers        |

@@ -1,11 +1,11 @@
-use std::time::Duration;
-
 use scorarium_client::Priority;
+pub use scorarium_client::SearchResults;
 use scorarium_client::open_library::{WorkHit, cover_url};
 
 use crate::enrich::open_library;
+use crate::entity::{EntityKind, Source};
 use crate::link::{ExternalRecord, HttpUrl, LinkKind};
-use crate::publication::{self, Identifier, IdentifierKind};
+use crate::publication::{Identifier, IdentifierKind};
 use crate::value::Year;
 use crate::{Engine, Error, Result};
 
@@ -24,19 +24,6 @@ pub struct ExternalPublication {
     pub cover: Option<HttpUrl>,
     /// The ISBN or ISMN that identifies the edition
     pub identifier: Option<Identifier>,
-}
-
-/// Whether a query is worth making a rate-limited external search
-fn worth_searching(query: &str) -> bool {
-    if publication::looks_like_identifier(query) {
-        return false;
-    }
-    let mut words = query.split_whitespace();
-    match (words.next(), words.next()) {
-        (Some(_), Some(_)) => true,
-        (Some(word), None) => word.chars().count() >= 6,
-        (None, _) => false,
-    }
 }
 
 /// Describe an Open Library hit as a publication, or `None` when it has no edition
@@ -64,28 +51,40 @@ fn publication(hit: WorkHit) -> Option<ExternalPublication> {
 }
 
 impl Engine {
-    /// Search external sources for publications with titles matching `query`, best match first
+    /// Search `source` for publications that match `query`
     pub async fn search_external_publications(
         &self,
+        source: Source,
         query: &str,
+        offset: usize,
         limit: usize,
-    ) -> Result<Vec<ExternalPublication>> {
+    ) -> Result<SearchResults<ExternalPublication>> {
         let query = query.trim();
-        if limit == 0 || !worth_searching(query) {
-            return Ok(Vec::new());
+        if query.is_empty() {
+            return Ok(SearchResults::default());
         }
-        let open_library = self.client().open_library();
-        let search = open_library.search_works(query, 0, limit, Priority::Interactive);
-        let hits = match tokio::time::timeout(Duration::from_secs(3), search).await {
-            Ok(Ok(page)) => page.hits,
-            Ok(Err(error)) => return Err(Error::Generic(error)),
-            Err(_) => {
-                return Err(Error::Generic(eyre::eyre!(
-                    "Open Library title search timed out"
-                )));
+        match source {
+            Source::OpenLibrary => {
+                let page = self
+                    .client()
+                    .open_library()
+                    .search_works(query, offset, limit, Priority::Interactive)
+                    .await
+                    .map_err(Error::Generic)?;
+                Ok(SearchResults {
+                    hits: page.hits.into_iter().filter_map(publication).collect(),
+                    total: page.total,
+                })
             }
-        };
-        Ok(hits.into_iter().filter_map(publication).collect())
+        }
+    }
+
+    /// List the sources that can search for entities of `kind`
+    pub fn external_sources_for(&self, kind: EntityKind) -> Vec<Source> {
+        match kind {
+            EntityKind::Publication => vec![Source::OpenLibrary],
+            EntityKind::Work | EntityKind::Person => Vec::new(),
+        }
     }
 }
 
@@ -99,14 +98,14 @@ mod tests {
         let engine = Engine::open(dir.path(), crate::test::options())
             .await
             .unwrap();
-        let candidates = engine
-            .search_external_publications("bagatelles rondos", 5)
+        let results = engine
+            .search_external_publications(Source::OpenLibrary, "bagatelles rondos", 0, 5)
             .await
             .unwrap();
         let title = "Bagatelles, Rondos and Other Shorter Works for Piano".to_string();
         let contributors = vec!["Ludwig van Beethoven".to_string()];
         assert_eq!(
-            candidates[..2],
+            results.hits[..2],
             [
                 ExternalPublication {
                     title: title.clone(),
@@ -138,5 +137,6 @@ mod tests {
                 },
             ]
         );
+        assert_eq!(results.total, 16);
     }
 }

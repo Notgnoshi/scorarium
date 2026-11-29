@@ -7,7 +7,7 @@ use serde::Deserialize;
 use url::Url;
 
 use crate::rate_limited_client::{Limits, RateLimitedClient};
-use crate::{Priority, UserAgent};
+use crate::{Priority, SearchResults, UserAgent};
 
 const BASE: &str = "https://openlibrary.org/";
 
@@ -104,7 +104,7 @@ impl<'a> OpenLibrary<'a> {
         offset: usize,
         limit: usize,
         priority: Priority,
-    ) -> eyre::Result<SearchPage<WorkHit>> {
+    ) -> eyre::Result<SearchResults<WorkHit>> {
         let mut url = url(["search.json"])?;
         url.query_pairs_mut()
             .append_pair("q", &format!("{} edition_count:[1 TO *]", escape(query)))
@@ -117,18 +117,11 @@ impl<'a> OpenLibrary<'a> {
             .get_json(url.clone(), HeaderMap::new(), priority)
             .await?
             .ok_or_else(|| eyre!("GET {url} responded 404"))?;
-        Ok(SearchPage {
+        Ok(SearchResults {
             hits: results.docs.into_iter().map(WorkHit::from).collect(),
             total: results.num_found,
         })
     }
-}
-
-/// One page of search results
-#[derive(Clone, Debug, PartialEq, Eq)]
-pub struct SearchPage<T> {
-    pub hits: Vec<T>,
-    pub total: usize,
 }
 
 /// Escape search syntax the way Open Library's `fully_escape_query` does.
@@ -456,9 +449,9 @@ impl From<RawAuthor> for Author {
 mod tests {
     use http::StatusCode;
 
-    use super::{AuthorHit, SearchPage};
+    use super::AuthorHit;
     use crate::fake::FakeTransport;
-    use crate::{Client, Outcome, Priority, UserAgent};
+    use crate::{Client, Outcome, Priority, SearchResults, UserAgent};
 
     fn client() -> Client {
         let user_agent = UserAgent::new(Some("Notgnoshi@gmail.com"));
@@ -615,7 +608,7 @@ mod tests {
 
         assert_eq!(
             page,
-            SearchPage {
+            SearchResults {
                 hits: vec![],
                 total: 0
             }

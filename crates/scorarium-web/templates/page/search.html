@@ -10,10 +10,10 @@
         <p>No matches.</p>
     {% else %}
         <p>
-            {% if total_hits > hits.len() %}
-                {{ hits.len() }} of {{ total_hits }} matches
+            {% if total > hits.len() %}
+                {{ hits.len() }} of {{ total }} matches
             {% else %}
-                {{ total_hits }} matches
+                {{ total }} matches
             {% endif %}
             {% if sort.column != Column::Relevance %}
                 <span class="text-body-secondary"><a href="{{ sort.href(Column::Relevance) }}">sort by relevance</a></span>
