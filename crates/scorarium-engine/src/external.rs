@@ -75,9 +75,9 @@ impl Engine {
             return Ok(Vec::new());
         }
         let open_library = self.client().open_library();
-        let search = open_library.search_title(query, limit, Priority::Interactive);
+        let search = open_library.search_works(query, 0, limit, Priority::Interactive);
         let hits = match tokio::time::timeout(Duration::from_secs(3), search).await {
-            Ok(Ok(hits)) => hits,
+            Ok(Ok(page)) => page.hits,
             Ok(Err(error)) => return Err(Error::Generic(error)),
             Err(_) => {
                 return Err(Error::Generic(eyre::eyre!(
@@ -106,7 +106,7 @@ mod tests {
         let title = "Bagatelles, Rondos and Other Shorter Works for Piano".to_string();
         let contributors = vec!["Ludwig van Beethoven".to_string()];
         assert_eq!(
-            candidates,
+            candidates[..2],
             [
                 ExternalPublication {
                     title: title.clone(),

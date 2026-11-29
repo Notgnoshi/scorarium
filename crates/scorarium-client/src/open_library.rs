@@ -94,19 +94,21 @@ impl<'a> OpenLibrary<'a> {
         Ok(raw.map(|raw| raw.entries.into_iter().map(Edition::from).collect()))
     }
 
-    /// Search-as-you-type candidates for a title.
+    /// Search for works that have an edition and match `query` in any field
     ///
     /// Deciding when a query is long enough to be worth sending, and debouncing keystrokes, is the
-    /// caller's responsibility.
-    pub async fn search_title(
+    /// responsibility of the caller.
+    pub async fn search_works(
         &self,
-        title: &str,
+        query: &str,
+        offset: usize,
         limit: usize,
         priority: Priority,
-    ) -> eyre::Result<Vec<WorkHit>> {
+    ) -> eyre::Result<SearchPage<WorkHit>> {
         let mut url = url(["search.json"])?;
         url.query_pairs_mut()
-            .append_pair("title", title)
+            .append_pair("q", &format!("{} edition_count:[1 TO *]", escape(query)))
+            .append_pair("offset", &offset.to_string())
             .append_pair("limit", &limit.to_string())
             .append_pair("fields", SEARCH_FIELDS);
 
@@ -115,8 +117,39 @@ impl<'a> OpenLibrary<'a> {
             .get_json(url.clone(), HeaderMap::new(), priority)
             .await?
             .ok_or_else(|| eyre!("GET {url} responded 404"))?;
-        Ok(results.docs.into_iter().map(WorkHit::from).collect())
+        Ok(SearchPage {
+            hits: results.docs.into_iter().map(WorkHit::from).collect(),
+            total: results.num_found,
+        })
     }
+}
+
+/// One page of search results
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SearchPage<T> {
+    pub hits: Vec<T>,
+    pub total: usize,
+}
+
+/// Escape search syntax the way Open Library's `fully_escape_query` does.
+///
+/// Unescaped syntax makes the search answer HTTP 500 once the edition filter is appended. Unlike
+/// `fully_escape_query`, this also escapes `*`, which would otherwise be a wildcard that inflates
+/// the total.
+fn escape(query: &str) -> String {
+    const SPECIAL: &str = "[](){}:\"-+?~^/\\,'*";
+    let escaped: String = query
+        .chars()
+        .flat_map(|c| SPECIAL.contains(c).then_some('\\').into_iter().chain([c]))
+        .collect();
+    escaped
+        .split(' ')
+        .map(|word| match word {
+            "AND" | "OR" | "NOT" => word.to_lowercase(),
+            _ => word.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// One printing of a book, as Open Library records it.
@@ -294,6 +327,8 @@ struct RawKey {
 
 #[derive(Deserialize)]
 struct RawSearch {
+    #[serde(rename = "numFound")]
+    num_found: usize,
     #[serde(default)]
     docs: Vec<RawWorkHit>,
 }
@@ -421,7 +456,7 @@ impl From<RawAuthor> for Author {
 mod tests {
     use http::StatusCode;
 
-    use super::AuthorHit;
+    use super::{AuthorHit, SearchPage};
     use crate::fake::FakeTransport;
     use crate::{Client, Outcome, Priority, UserAgent};
 
@@ -522,17 +557,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_title_search_returns_candidates_with_their_authors_inline() {
+    async fn a_work_search_returns_hits_with_their_authors_inline() {
         let client = client();
 
-        let hits = client
+        let page = client
             .open_library()
-            .search_title("bagatelles rondos", 5, Priority::Interactive)
+            .search_works("bagatelles rondos", 0, 5, Priority::Interactive)
             .await
             .unwrap();
 
-        assert_eq!(hits.len(), 2);
-        let hit = hits
+        assert_eq!(page.hits.len(), 5);
+        assert_eq!(page.total, 16);
+        let hit = page
+            .hits
             .iter()
             .find(|hit| hit.olid == "OL1258206W")
             .expect("the Dover printing's work");
@@ -567,16 +604,51 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_title_search_that_matches_nothing_is_empty() {
+    async fn a_work_search_that_matches_nothing_is_empty() {
         let client = client();
 
-        let hits = client
+        let page = client
             .open_library()
-            .search_title("zzqx wobblegromp fnargle", 5, Priority::Interactive)
+            .search_works("zzqx wobblegromp fnargle", 0, 5, Priority::Interactive)
             .await
             .unwrap();
 
-        assert!(hits.is_empty(), "{hits:?}");
+        assert_eq!(
+            page,
+            SearchPage {
+                hits: vec![],
+                total: 0
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn a_work_search_survives_search_syntax_in_its_text() {
+        let page = client()
+            .open_library()
+            .search_works(r#"what is "art ("#, 0, 1, Priority::Interactive)
+            .await
+            .unwrap();
+
+        assert_eq!(page.hits.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_work_search_pages_by_offset() {
+        let client = client();
+        let open_library = client.open_library();
+
+        let first = open_library
+            .search_works("bagatelles rondos", 0, 2, Priority::Interactive)
+            .await
+            .unwrap();
+        let second = open_library
+            .search_works("bagatelles rondos", 1, 1, Priority::Interactive)
+            .await
+            .unwrap();
+
+        assert_eq!(second.hits, first.hits[1..]);
+        assert_eq!(second.total, first.total);
     }
 
     #[tokio::test]
