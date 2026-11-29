@@ -1,0 +1,51 @@
+<dialog class="confirm match-dialog">
+    <div class="confirm-header">
+        <h5 class="mb-0">Find match for {{ q }}</h5>
+    </div>
+    <div class="confirm-body">
+        <form class="d-flex gap-2 mb-3"
+              hx-get="/api/match/{{ kind }}/dialog"
+              hx-target="#match-body"
+              hx-select="#match-tabs">
+            <input type="text" class="form-control" name="q" value="{{ q }}" aria-label="Search text" autofocus>
+            <button class="btn btn-primary" type="submit">Search</button>
+        </form>
+        <div id="match-body">
+            <div id="match-tabs">
+                <ul class="nav nav-tabs" role="tablist">
+                    {% for source in sources %}
+                        <li class="nav-item" role="presentation">
+                            <button type="button"
+                                    class="nav-link{% if loop.first %} active{% endif %}"
+                                    data-bs-toggle="tab"
+                                    data-bs-target="#match-{{ source }}"
+                                    role="tab"
+                                    aria-controls="match-{{ source }}"
+                                    aria-selected="{{ loop.first }}">
+                                {{ source.name() }}
+                                <span id="match-{{ source }}-count">
+                                    <span class="spinner-border spinner-border-sm" title="Searching"></span>
+                                </span>
+                            </button>
+                        </li>
+                    {% endfor %}
+                </ul>
+                <div class="tab-content">
+                    {% for source in sources %}
+                        <div class="tab-pane{% if loop.first %} active{% endif %}"
+                             id="match-{{ source }}"
+                             role="tabpanel"
+                             hx-trigger="load"
+                             hx-get="/api/match/{{ kind }}/results?source={{ source }}&amp;q={{ q|urlencode_strict }}">
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+        </div>
+    </div>
+    <div class="confirm-footer">
+        <form method="dialog">
+            <button class="btn btn-outline-secondary" type="submit">Close</button>
+        </form>
+    </div>
+</dialog>

@@ -365,7 +365,13 @@ async fn render(
             library: library.id(),
             tags,
         },
-        links: LinksInput::new(&posted.links, work.links(), &refusals, link_candidates),
+        links: LinksInput::new(
+            &posted.links,
+            work.links(),
+            &refusals,
+            link_candidates,
+            None,
+        ),
         contributors: ContributorsInput::new(
             &posted.contributors,
             work.contributors(),

@@ -1,0 +1,60 @@
+{% let tab = "/api/match/" ~ kind ~ "/results?source=" ~ source ~ "&q=" ~ q|urlencode_strict %}
+{% match body %}
+{% when Body::Page { results, footer } %}
+{% for result in results %}
+    <div class="d-flex align-items-start gap-2 py-2 border-bottom">
+        <span class="thumbnail d-inline-flex align-items-center justify-content-center flex-shrink-0 border rounded text-body-secondary fs-4">
+            {% if let Some(picture) = result.picture %}
+                <img src="{{ picture }}" alt="" loading="lazy">
+            {% else %}
+                <i class="bi {{ result.placeholder.0 }}" title="{{ result.placeholder.1 }}"></i>
+            {% endif %}
+        </span>
+        <div class="flex-grow-1 overflow-hidden">
+            <div class="text-truncate">{{ result.heading }}</div>
+            {% for line in result.lines %}<div class="small text-body-secondary text-truncate">{{ line }}</div>{% endfor %}
+            <a class="small" href="{{ result.record }}" target="_blank" rel="noopener">{{ result.source }}</a>
+        </div>
+    </div>
+{% endfor %}
+<div id="match-{{ source }}-more" class="d-flex align-items-center justify-content-center gap-2 pt-2">
+    <span class="small text-body-secondary">
+        Showing {{ footer.shown }}
+        {% if let Some(total) = footer.total %}of {{ total }}{% endif %}
+    </span>
+    {% if footer.failed %}<span class="small text-danger">Failed to load more</span>{% endif %}
+    {% if let Some(next) = footer.next %}
+        <button type="button"
+                class="btn btn-sm btn-outline-secondary"
+                hx-get="{{ tab }}&amp;offset={{ next }}{% if let Some(total) = footer.total %}&amp;total={{ total }}{% endif %}"
+                hx-target="#match-{{ source }}-more"
+                hx-swap="outerHTML">
+            {% if footer.failed %}
+                Try again
+            {% else %}
+                Show more
+            {% endif %}
+        </button>
+    {% endif %}
+</div>
+{% when Body::NoMatches %}
+<p class="text-body-secondary text-center pt-3 mb-0">No matches</p>
+{% when Body::Failed %}
+<div class="d-flex align-items-center justify-content-center gap-2 pt-3">
+    <span class="text-danger">Failed to search</span>
+    <button type="button"
+            class="btn btn-sm btn-outline-secondary"
+            hx-get="{{ tab }}"
+            hx-target="#match-{{ source }}">Try again</button>
+</div>
+{% endmatch %}
+{% if let Some(count) = count %}
+    <span id="match-{{ source }}-count" hx-swap-oob="true">
+        {% match count %}
+        {% when Count::Found(total) %}
+        {{ total }}
+        {% when Count::Failed %}
+        <i class="bi bi-exclamation-triangle text-warning" title="Failed to search"></i>
+{% endmatch %}
+</span>
+{% endif %}

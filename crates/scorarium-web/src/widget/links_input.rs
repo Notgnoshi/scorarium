@@ -1,4 +1,5 @@
 use askama::Template;
+use scorarium_engine::entity::EntityKind;
 use scorarium_engine::link::{HttpUrl, Link, LinkId};
 use serde::Deserialize;
 
@@ -97,12 +98,19 @@ struct EntryInput {
     sources: Option<String>,
 }
 
+pub struct FindMatch {
+    pub kind: EntityKind,
+    /// The id of the input whose value fills the search box
+    pub text: &'static str,
+}
+
 #[derive(Template)]
 #[template(path = "widget/links_input.html")]
 pub struct LinksInput {
     entries: Vec<EntryInput>,
     blank: EntryInput,
     candidates: LinkCandidates,
+    find_match: Option<FindMatch>,
 }
 
 impl askama::filters::HtmlSafe for LinksInput {}
@@ -114,6 +122,7 @@ impl LinksInput {
         links: &[Link],
         refusals: &Refusals,
         candidates: LinkCandidates,
+        find_match: Option<FindMatch>,
     ) -> LinksInput {
         let entries = form
             .link
@@ -143,6 +152,7 @@ impl LinksInput {
                 sources: None,
             },
             candidates,
+            find_match,
         }
     }
 }

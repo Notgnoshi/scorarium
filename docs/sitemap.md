@@ -8,6 +8,8 @@
 | `/api/library/{id}/publication/{publication}/contents/sequence`        | POST   | Draw Contents with a sequence |
 | `/api/library/{id}/publication/{publication}/covers`                   | POST   | Search for more covers        |
 | `/api/library/{id}/suggest/{field}`                                    | GET    | Field value suggestions       |
+| `/api/match/{kind}/dialog`                                             | GET    | Find match dialog             |
+| `/api/match/{kind}/results`                                            | GET    | One page of matches           |
 | `/api/review/{kind}/{entity}/cancel`                                   | POST   | Cancel enrichment             |
 | `/api/review/{kind}/{entity}/discard`                                  | POST   | Confirm, then discard         |
 | `/api/review/{kind}/{entity}/proposals`                                | GET    | Candidates, enrichment status |

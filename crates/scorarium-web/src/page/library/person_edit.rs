@@ -263,7 +263,13 @@ async fn render(
         birth_year_candidates,
         death_year: form.death_year,
         death_year_candidates,
-        links: LinksInput::new(&posted.links, person.links(), &refusals, link_candidates),
+        links: LinksInput::new(
+            &posted.links,
+            person.links(),
+            &refusals,
+            link_candidates,
+            None,
+        ),
         back,
         refusals,
     };
