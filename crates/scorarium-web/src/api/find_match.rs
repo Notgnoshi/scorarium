@@ -6,13 +6,14 @@ use axum::http::StatusCode;
 use axum::response::Html;
 use scorarium_engine::Engine;
 use scorarium_engine::entity::{EntityKind, Source};
-use scorarium_engine::external::ExternalPublication;
+use scorarium_engine::external::{ExternalPerson, ExternalPublication};
 use scorarium_engine::link::HttpUrl;
 use serde::Deserialize;
 
 use crate::api::Query;
 use crate::auth::ApiSession;
 use crate::error::{Error, Result};
+use crate::page::library::entity::lifespan;
 
 const PAGE_SIZE: usize = 10;
 
@@ -91,6 +92,38 @@ impl MatchResult {
             source: hit.record.kind().name(),
         })
     }
+
+    /// Describe `hit`, or return `None` if its record has no page for a person
+    fn person(hit: &ExternalPerson) -> Option<MatchResult> {
+        let record = hit.record.url(EntityKind::Person)?;
+        let heading = match lifespan(hit.birth_year, hit.death_year) {
+            Some(years) => format!("{} ({years})", hit.name),
+            None => hit.name.clone(),
+        };
+        let works = hit
+            .work_count
+            .map(|count| format!("{count} {}", if count == 1 { "work" } else { "works" }));
+        let top_work = hit.top_work.as_ref().map(|title| format!("\"{title}\""));
+        let line = match (works, top_work) {
+            (Some(works), Some(top_work)) => Some(format!("{works}, including {top_work}")),
+            (works, top_work) => works.or(top_work),
+        };
+        Some(MatchResult {
+            picture: hit.photo.clone(),
+            placeholder: ("bi-person", "No photo"),
+            heading,
+            lines: line.into_iter().collect(),
+            record,
+            source: hit.record.kind().name(),
+        })
+    }
+}
+
+/// One page of drawn hits, with the count of hits before any were dropped
+struct Found {
+    hits: usize,
+    total: usize,
+    results: Vec<MatchResult>,
 }
 
 /// The text beneath a page of results, which may hold a button for another page
@@ -155,12 +188,36 @@ pub async fn results(
     let ResultsQuery {
         q, offset, total, ..
     } = query;
-    let search = match kind {
-        EntityKind::Publication => {
-            engine.search_external_publications(source, &q, offset, PAGE_SIZE)
-        }
-        EntityKind::Work | EntityKind::Person => {
-            return Err(scorarium_engine::Error::NotFound.into());
+    if kind == EntityKind::Work {
+        return Err(scorarium_engine::Error::NotFound.into());
+    }
+    let search = async {
+        match kind {
+            EntityKind::Publication => {
+                let found = engine
+                    .search_external_publications(source, &q, offset, PAGE_SIZE)
+                    .await?;
+                Ok::<_, scorarium_engine::Error>(Found {
+                    hits: found.hits.len(),
+                    total: found.total,
+                    results: found
+                        .hits
+                        .iter()
+                        .filter_map(MatchResult::publication)
+                        .collect(),
+                })
+            }
+            EntityKind::Person => {
+                let found = engine
+                    .search_external_people(source, &q, offset, PAGE_SIZE)
+                    .await?;
+                Ok(Found {
+                    hits: found.hits.len(),
+                    total: found.total,
+                    results: found.hits.iter().filter_map(MatchResult::person).collect(),
+                })
+            }
+            EntityKind::Work => unreachable!("rejected above"),
         }
     };
     let found = match tokio::time::timeout(Duration::from_secs(10), search).await {
@@ -175,23 +232,17 @@ pub async fn results(
         }
     };
     let (body, count) = match found {
-        Some(found) if offset == 0 && found.hits.is_empty() => {
-            (Body::NoMatches, Some(Count::Found(0)))
-        }
+        Some(found) if offset == 0 && found.hits == 0 => (Body::NoMatches, Some(Count::Found(0))),
         Some(found) => {
-            let more = !found.hits.is_empty() && offset + PAGE_SIZE < found.total;
+            let more = found.hits > 0 && offset + PAGE_SIZE < found.total;
             let footer = Footer {
-                shown: offset + found.hits.len(),
+                shown: offset + found.hits,
                 total: Some(found.total),
                 failed: false,
                 next: more.then_some(offset + PAGE_SIZE),
             };
-            let results = found
-                .hits
-                .iter()
-                .filter_map(MatchResult::publication)
-                .collect();
             let count = (offset == 0).then_some(Count::Found(found.total));
+            let results = found.results;
             (Body::Page { results, footer }, count)
         }
         None if offset == 0 => (Body::Failed, Some(Count::Failed)),

@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use scorarium_engine::Engine;
 use scorarium_engine::asset::AssetSource;
-use scorarium_engine::entity::{AnyEntityId, Entity};
+use scorarium_engine::entity::{AnyEntityId, Entity, EntityKind};
 use scorarium_engine::library::{Library, LibraryId};
 use scorarium_engine::link::{HttpUrl, LinkId};
 use scorarium_engine::person::{self, Person, PersonId, derive_sort_name};
@@ -23,7 +23,7 @@ use crate::widget::confirm::{Confirm, count};
 use crate::widget::edit_actions::{EditActions, EditMode};
 use crate::widget::edit_heading::EditHeading;
 use crate::widget::header::Header;
-use crate::widget::links_input::{LinkCandidates, LinksForm, LinksInput};
+use crate::widget::links_input::{FindMatch, LinkCandidates, LinksForm, LinksInput};
 use crate::widget::list::Edits;
 use crate::widget::picture_input::{PictureCandidates, PictureEdit, PictureForm, PictureInput};
 use crate::widget::refusals::Refusals;
@@ -268,7 +268,10 @@ async fn render(
             person.links(),
             &refusals,
             link_candidates,
-            None,
+            Some(FindMatch {
+                kind: EntityKind::Person,
+                text: "name",
+            }),
         ),
         back,
         refusals,
