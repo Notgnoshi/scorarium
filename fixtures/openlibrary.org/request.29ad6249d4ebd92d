@@ -1,0 +1,14 @@
+https://openlibrary.org/search/authors.json?q=clara+schumann&offset=0&limit=2&fields=key%2Cname%2Cbirth_date%2Cdeath_date%2Cwork_count%2Ctop_work
+
+200
+server: nginx/1.30.8
+date: Sun, 29 Nov 2026 21:30:37 GMT
+content-type: application/json
+content-length: 332
+connection: keep-alive
+vary: Origin, Accept-Encoding
+x-served-by: FastAPI
+server-timing: total;dur=22.2, solr;dur=11.9;desc="1 call"
+referrer-policy: no-referrer-when-downgrade
+
+{"numFound":10,"start":0,"numFoundExact":true,"docs":[{"birth_date":"1819","death_date":"1896","key":"OL364508A","name":"Clara Schumann","top_work":"Correspondence","work_count":36},{"key":"OL5100814A","name":"Clara Schumann","top_work":"Clara Schumann, Ein Künstlerleben Nach Tagebüchern Und Briefen; Volume 3","work_count":11}]}

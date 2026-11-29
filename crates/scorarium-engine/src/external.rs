@@ -1,6 +1,6 @@
 use scorarium_client::Priority;
 pub use scorarium_client::SearchResults;
-use scorarium_client::open_library::{WorkHit, cover_url};
+use scorarium_client::open_library::{AuthorSearchHit, WorkHit, author_photo_url, cover_url};
 
 use crate::enrich::open_library;
 use crate::entity::{EntityKind, Source};
@@ -50,6 +50,32 @@ fn publication(hit: WorkHit) -> Option<ExternalPublication> {
     })
 }
 
+/// A person in an external source that matched a search
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct ExternalPerson {
+    pub record: ExternalRecord,
+    pub name: String,
+    pub birth_year: Option<Year>,
+    pub death_year: Option<Year>,
+    /// A photo that may not exist, because a source cannot always tell
+    pub photo: Option<HttpUrl>,
+    pub work_count: Option<u32>,
+    pub top_work: Option<String>,
+}
+
+/// Describe an Open Library author hit as a person
+fn person(hit: AuthorSearchHit) -> ExternalPerson {
+    ExternalPerson {
+        birth_year: hit.birth_date.as_deref().and_then(open_library::year),
+        death_year: hit.death_date.as_deref().and_then(open_library::year),
+        photo: author_photo_url(&hit.olid).try_into().ok(),
+        record: ExternalRecord::new(LinkKind::OpenLibrary, hit.olid),
+        name: hit.name,
+        work_count: hit.work_count,
+        top_work: hit.top_work,
+    }
+}
+
 impl Engine {
     /// Search `source` for publications that match `query`
     pub async fn search_external_publications(
@@ -79,11 +105,39 @@ impl Engine {
         }
     }
 
+    /// Search `source` for people that match `query`
+    pub async fn search_external_people(
+        &self,
+        source: Source,
+        query: &str,
+        offset: usize,
+        limit: usize,
+    ) -> Result<SearchResults<ExternalPerson>> {
+        let query = query.trim();
+        if query.is_empty() {
+            return Ok(SearchResults::default());
+        }
+        match source {
+            Source::OpenLibrary => {
+                let page = self
+                    .client()
+                    .open_library()
+                    .search_authors(query, offset, limit, Priority::Interactive)
+                    .await
+                    .map_err(Error::Generic)?;
+                Ok(SearchResults {
+                    hits: page.hits.into_iter().map(person).collect(),
+                    total: page.total,
+                })
+            }
+        }
+    }
+
     /// List the sources that can search for entities of `kind`
     pub fn external_sources_for(&self, kind: EntityKind) -> Vec<Source> {
         match kind {
-            EntityKind::Publication => vec![Source::OpenLibrary],
-            EntityKind::Work | EntityKind::Person => Vec::new(),
+            EntityKind::Publication | EntityKind::Person => vec![Source::OpenLibrary],
+            EntityKind::Work => Vec::new(),
         }
     }
 }
@@ -138,5 +192,45 @@ mod tests {
             ]
         );
         assert_eq!(results.total, 16);
+    }
+
+    #[tokio::test]
+    async fn a_person_search_describes_each_matched_author() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::open(dir.path(), crate::test::options())
+            .await
+            .unwrap();
+        let results = engine
+            .search_external_people(Source::OpenLibrary, "clara schumann", 0, 2)
+            .await
+            .unwrap();
+        let photo = |olid| Some(author_photo_url(olid).try_into().unwrap());
+        assert_eq!(
+            results.hits,
+            [
+                ExternalPerson {
+                    record: ExternalRecord::new(LinkKind::OpenLibrary, "OL364508A"),
+                    name: "Clara Schumann".to_string(),
+                    birth_year: Some("1819".parse().unwrap()),
+                    death_year: Some("1896".parse().unwrap()),
+                    photo: photo("OL364508A"),
+                    work_count: Some(36),
+                    top_work: Some("Correspondence".to_string()),
+                },
+                ExternalPerson {
+                    record: ExternalRecord::new(LinkKind::OpenLibrary, "OL5100814A"),
+                    name: "Clara Schumann".to_string(),
+                    birth_year: None,
+                    death_year: None,
+                    photo: photo("OL5100814A"),
+                    work_count: Some(11),
+                    top_work: Some(
+                        "Clara Schumann, Ein K\u{fc}nstlerleben Nach Tageb\u{fc}chern Und Briefen; Volume 3"
+                            .to_string()
+                    ),
+                },
+            ]
+        );
+        assert_eq!(results.total, 10);
     }
 }
