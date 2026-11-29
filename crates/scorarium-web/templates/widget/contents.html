@@ -96,13 +96,13 @@
         </template>
         {{ candidates }}
         <li class="d-flex gap-2" data-candidates-end>
-            {% call list::add("Add a work") %}
+            {% call list::add("Add work") %}
             {% endcall %}
             <button type="button"
                     class="btn btn-outline-secondary"
                     hx-post="/api/library/{{ library }}/publication/{{ publication }}/contents/sequence/dialog"
                     hx-target="#contents-dialog">
-                <i class="bi bi-123"></i> Add a sequence
+                <i class="bi bi-123"></i> Add sequence
             </button>
             <button type="button" class="btn btn-outline-secondary" data-accept-all hidden>
                 <i class="bi bi-check-all"></i> Accept all proposals
