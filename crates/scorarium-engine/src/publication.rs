@@ -463,7 +463,7 @@ impl Publication {
     ///
     /// The search joins the publication's enrichment task in progress, or starts one.
     pub fn search_covers(&self) -> Enrichment {
-        let key = open_library::EditionKey::of(self);
+        let key = open_library::EditionKey::all(self).into_iter().next();
         let engine = self.engine.clone();
         let id = self.id;
         self.engine
@@ -1830,14 +1830,23 @@ impl Entity for Publication {
     }
 
     async fn enrich(&self) -> Result<Enrichment> {
-        let key = open_library::EditionKey::of(self);
+        let keys = open_library::EditionKey::all(self);
         let engine = self.engine.clone();
         let id = self.id;
         Ok(self
             .engine
-            .start_enrichment(AnyEntityId::Publication(id), |queue| match key {
-                Some(key) => queue.enqueue(open_library::edition(engine, id, key, queue.clone())),
-                None => tracing::info!("no ISBN or Open Library link to look up"),
+            .start_enrichment(AnyEntityId::Publication(id), |queue| {
+                if keys.is_empty() {
+                    tracing::info!("no ISBN or Open Library link to look up");
+                }
+                for key in keys {
+                    queue.enqueue(open_library::edition(
+                        engine.clone(),
+                        id,
+                        key,
+                        queue.clone(),
+                    ));
+                }
             }))
     }
 

@@ -2,6 +2,7 @@ use std::cmp::Reverse;
 use std::collections::HashMap;
 
 use crate::entity::{AnyEntity, Entity, EntityKind};
+use crate::external::SearchResults;
 pub use crate::fuzzy::normalize;
 use crate::fuzzy::score;
 use crate::library::LibraryId;
@@ -19,14 +20,6 @@ pub struct SearchHit {
     pub entity: AnyEntity,
 }
 
-#[derive(Clone, Debug, Default)]
-pub struct SearchResults {
-    /// The best `limit` hits by score
-    pub hits: Vec<SearchHit>,
-    /// How many total entities matched before the `limit` was applied
-    pub total_hits: usize,
-}
-
 impl Engine {
     /// Find committed publications, works, and people across every library, best match first
     pub async fn search(
@@ -34,7 +27,7 @@ impl Engine {
         query: &str,
         include_private: bool,
         limit: usize,
-    ) -> Result<SearchResults> {
+    ) -> Result<SearchResults<SearchHit>> {
         if limit == 0 || normalize(query).is_empty() {
             return Ok(SearchResults::default());
         }
@@ -64,7 +57,7 @@ impl Engine {
         // ties in favor of Persons, because a user searching "Chopin" should get the person entity
         // ranked first over all of Chopin's works.
         ranked.sort_by_key(|&(i, score)| (Reverse(score), candidates[i].0 != EntityKind::Person));
-        let total_hits = ranked.len();
+        let total = ranked.len();
         let mut entities = Vec::new();
         for (i, _) in ranked.into_iter().take(limit) {
             let (kind, Candidate { id, .. }) = candidates[i];
@@ -108,7 +101,7 @@ impl Engine {
                 entity,
             });
         }
-        Ok(SearchResults { hits, total_hits })
+        Ok(SearchResults { hits, total })
     }
 }
 
@@ -181,7 +174,7 @@ mod tests {
         let all = engine.search("rachmaninoff", true, 100).await.unwrap();
         assert_eq!(limited.hits.len(), 2);
         assert!(all.hits.len() > 2);
-        assert_eq!(limited.total_hits, all.hits.len());
+        assert_eq!(limited.total, all.hits.len());
         assert!(
             engine
                 .search("rachmaninoff", true, 0)

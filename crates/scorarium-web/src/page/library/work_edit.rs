@@ -244,7 +244,7 @@ impl Edit {
         Typeahead {
             id: field.to_owned(),
             name: field.to_owned(),
-            url: format!("/api/library/{}/suggest/{field}", self.library),
+            urls: vec![format!("/api/library/{}/suggest/{field}", self.library)],
             placeholder: String::new(),
             value: value.to_owned(),
             picked: None,
@@ -365,7 +365,13 @@ async fn render(
             library: library.id(),
             tags,
         },
-        links: LinksInput::new(&posted.links, work.links(), &refusals, link_candidates),
+        links: LinksInput::new(
+            &posted.links,
+            work.links(),
+            &refusals,
+            link_candidates,
+            None,
+        ),
         contributors: ContributorsInput::new(
             &posted.contributors,
             work.contributors(),

@@ -5,7 +5,7 @@ use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Redirect, Response};
 use scorarium_engine::Engine;
 use scorarium_engine::asset::AssetSource;
-use scorarium_engine::entity::{AnyEntityId, Contributed, Entity};
+use scorarium_engine::entity::{AnyEntityId, Contributed, Entity, EntityKind};
 use scorarium_engine::library::{Library, LibraryId};
 use scorarium_engine::link::{HttpUrl, LinkId};
 use scorarium_engine::publication::{self, Identifier, Publication, PublicationId};
@@ -32,7 +32,7 @@ use crate::widget::edit_heading::EditHeading;
 use crate::widget::header::Header;
 use crate::widget::holdings::{HoldingEdits, Holdings, HoldingsForm};
 use crate::widget::identifiers_input::{IdentifierCandidates, IdentifiersForm, IdentifiersInput};
-use crate::widget::links_input::{LinkCandidates, LinksForm, LinksInput};
+use crate::widget::links_input::{FindMatch, LinkCandidates, LinksForm, LinksInput};
 use crate::widget::list::Edits;
 use crate::widget::picture_input::{PictureCandidates, PictureEdit, PictureForm, PictureInput};
 use crate::widget::refusals::Refusals;
@@ -281,7 +281,7 @@ impl Edit {
         Typeahead {
             id: field.to_owned(),
             name: field.to_owned(),
-            url: format!("/api/library/{}/suggest/{field}", self.library),
+            urls: vec![format!("/api/library/{}/suggest/{field}", self.library)],
             placeholder: String::new(),
             value: value.to_owned(),
             picked: None,
@@ -429,6 +429,10 @@ async fn render(
             publication.links(),
             &refusals,
             link_candidates,
+            Some(FindMatch {
+                kind: EntityKind::Publication,
+                text: "title",
+            }),
         ),
         contributors: ContributorsInput::new(
             &posted.contributors,

@@ -32,7 +32,7 @@
         {% endif %}
     </li>
 {% endmacro %}
-<ul class="list-unstyled mb-0" data-list data-candidates="link">
+<ul id="links" class="list-unstyled mb-0" data-list data-candidates="link">
     {% for input in entries %}
         {% let key = loop.index0 %}
         {% call entry(key, input) %}
@@ -43,8 +43,19 @@
         {% endcall %}
     </template>
     {{ candidates }}
-    <li data-candidates-end>
-        {% call list::add("Add a link") %}
+    <li class="d-flex gap-2" data-candidates-end>
+        {% call list::add("Add link") %}
         {% endcall %}
+        {% if let Some(find_match) = find_match %}
+            <button type="button"
+                    class="btn btn-outline-secondary"
+                    hx-get="/api/match/{{ find_match.kind }}/dialog"
+                    hx-vals='js:{q: document.getElementById("{{ find_match.text }}").value}'
+                    hx-target="#match-dialog"
+                    data-hotkey="f"
+                    title="Search external sources for this {{ find_match.kind }}">
+                <i class="bi bi-search"></i> Find match
+            </button>
+        {% endif %}
     </li>
 </ul>

@@ -70,6 +70,23 @@ pub enum Priority {
     Background,
 }
 
+/// One page of the records that matched a search
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct SearchResults<T> {
+    pub hits: Vec<T>,
+    /// The number of records that matched before `offset` and `limit` applied
+    pub total: usize,
+}
+
+impl<T> Default for SearchResults<T> {
+    fn default() -> Self {
+        SearchResults {
+            hits: Vec::new(),
+            total: 0,
+        }
+    }
+}
+
 /// A metadata API that the client talks to
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Source {

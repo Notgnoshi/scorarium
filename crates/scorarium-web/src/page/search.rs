@@ -79,7 +79,7 @@ struct Search {
     logged_in: bool,
     query: String,
     hits: Vec<Hit>,
-    total_hits: usize,
+    total: usize,
     sort: Sort,
 }
 
@@ -107,7 +107,7 @@ pub async fn get(
         logged_in: viewer.is_logged_in(),
         query,
         hits,
-        total_hits: results.total_hits,
+        total: results.total,
         sort,
     };
     Ok(Html(page.render()?).into_response())

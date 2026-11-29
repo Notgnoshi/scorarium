@@ -22,7 +22,3 @@
             data-pick="{{ id }}"
             {% for (field, value) in fields.iter() %} data-fill-{{ field }}="{{ value }}"{% endfor %}>{{ caller() }}</button>
 {% endmacro %}
-
-{% macro empty() %}
-    <span class="dropdown-item-text">No matches</span>
-{% endmacro %}

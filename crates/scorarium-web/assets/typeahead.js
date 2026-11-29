@@ -6,6 +6,7 @@ function attachTypeahead(input) {
     const menu = document.getElementById(input.getAttribute("aria-controls"));
     const picked = input.parentElement.querySelector("input[type=hidden]");
     let controller = null;
+    let dismissed = false;
 
     const entries = () => [...menu.querySelectorAll(".dropdown-item")];
     const isOpen = () => menu.classList.contains("show");
@@ -49,42 +50,59 @@ function attachTypeahead(input) {
         picked.dispatchEvent(new Event("change", { bubbles: true }));
     }
 
-    async function refresh(text) {
-        // Aborting the older request keeps a slow response from overwriting a newer one.
+    function refresh(text) {
+        // Aborting the older requests keeps stale suggestions out of the new menu.
         controller?.abort();
+        dismissed = false;
         controller = new AbortController();
-        const params = new URLSearchParams({ q: text });
+        const { signal } = controller;
         const sibling = input.dataset.typeaheadWith;
         const value = sibling && input.form?.elements[sibling]?.value;
-        if (value) {
-            params.set(sibling.match(/\[(\w+)\]$/)?.[1] ?? sibling, value);
-        }
-        let html;
-        try {
-            const response = await fetch(`${input.dataset.typeahead}?${params}`, {
-                signal: controller.signal,
-            });
-            if (!response.ok) {
+        let answered = false;
+
+        async function ask(url) {
+            const request = new URL(url, location.href);
+            request.searchParams.set("q", text);
+            if (value) {
+                request.searchParams.set(sibling.match(/\[(\w+)\]$/)?.[1] ?? sibling, value);
+            }
+            let html;
+            try {
+                const response = await fetch(request, { signal });
+                if (!response.ok) {
+                    return;
+                }
+                html = await response.text();
+            } catch {
                 return;
             }
-            html = await response.text();
-        } catch {
-            return;
-        }
-        menu.innerHTML = html;
-        entries().forEach((entry, i) => {
-            entry.id = `${input.id}-option-${i}`;
-        });
-        const offered = entries().length;
-        input.dispatchEvent(new CustomEvent("typeahead:suggest", { bubbles: true }));
-        // A listener that filtered out every suggestion leaves nothing to show.
-        if (offered > 0 && entries().length === 0) {
-            close();
-        } else if (document.activeElement === input) {
-            open();
+            if (signal.aborted) {
+                return;
+            }
+            if (!answered) {
+                answered = true;
+                menu.replaceChildren();
+            }
+            menu.insertAdjacentHTML("beforeend", html);
+            entries().forEach((entry, i) => {
+                entry.id = `${input.id}-option-${i}`;
+            });
+            input.dispatchEvent(new CustomEvent("typeahead:suggest", { bubbles: true }));
+            if (entries().length === 0) {
+                close();
+                return;
+            }
+            if (!dismissed && document.activeElement === input) {
+                open();
+            }
             // The fragment lists its best match first, so Enter takes it without arrowing down,
             // unless the field opts out because its free text is usually the intended value.
-            if (!("noDefaultPick" in input.dataset)) {
+            // A later response leaves the highlight alone so that it does not move under the user.
+            if (
+                isOpen() &&
+                !menu.querySelector(".dropdown-item.active") &&
+                !("noDefaultPick" in input.dataset)
+            ) {
                 const all = entries();
                 highlight(
                     picked?.value
@@ -93,6 +111,8 @@ function attachTypeahead(input) {
                 );
             }
         }
+
+        input.dataset.typeahead.split(" ").forEach(ask);
     }
 
     input.addEventListener("input", () => {
@@ -135,6 +155,7 @@ function attachTypeahead(input) {
             case "Escape":
                 // Also stops a search input from clearing itself on Escape.
                 event.preventDefault();
+                dismissed = true;
                 if (isOpen()) {
                     close();
                 } else {

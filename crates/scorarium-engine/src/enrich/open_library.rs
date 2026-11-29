@@ -21,22 +21,21 @@ pub(crate) enum EditionKey {
 }
 
 impl EditionKey {
-    /// Derive the key from the Open Library link of `publication`, or else its first ISBN
-    pub(crate) fn of(publication: &Publication) -> Option<EditionKey> {
-        let olid = publication.links().iter().find_map(|link| {
+    /// List the key of every Open Library link of `publication`, followed by every ISBN
+    pub(crate) fn all(publication: &Publication) -> Vec<EditionKey> {
+        let olids = publication.links().iter().filter_map(|link| {
             link.record
                 .as_ref()
                 .filter(|record| record.kind() == LinkKind::OpenLibrary)
                 .map(|record| EditionKey::Olid(record.id().to_string()))
         });
-        olid.or_else(|| {
-            publication
-                .identifiers()
-                .iter()
-                .find(|identifier| identifier.kind() == IdentifierKind::Isbn)
-                .cloned()
-                .map(EditionKey::Isbn)
-        })
+        let isbns = publication
+            .identifiers()
+            .iter()
+            .filter(|identifier| identifier.kind() == IdentifierKind::Isbn)
+            .cloned()
+            .map(EditionKey::Isbn);
+        olids.chain(isbns).collect()
     }
 
     /// Log that Open Library holds no edition under the key
@@ -683,6 +682,59 @@ mod tests {
                 failed: 0,
                 cancelled: false
             }
+        );
+    }
+
+    #[tokio::test]
+    async fn a_publication_enriches_from_every_record() {
+        let dir = tempfile::tempdir().unwrap();
+        let engine = Engine::open(dir.path(), crate::test::options())
+            .await
+            .unwrap();
+        let library = engine
+            .create_library("Sheet music".parse().unwrap(), false)
+            .await
+            .unwrap();
+        let isbn = Identifier::new(IdentifierKind::Isbn, "978-0-486-25392-3").unwrap();
+        let publication = library
+            .import(
+                ImportSeed::identifier(isbn)
+                    .record(ExternalRecord::new(LinkKind::OpenLibrary, "OL7636066M")),
+                NewHolding::Physical { location: None },
+            )
+            .await
+            .unwrap();
+        publication.enrich().await.unwrap();
+
+        tokio::time::timeout(Duration::from_secs(5), engine.wait_for_enrichment())
+            .await
+            .unwrap();
+        // Two edition lookups, and one author lookup from each.
+        assert_eq!(
+            publication.enrichment().unwrap().status(),
+            EnrichmentStatus {
+                successful: 4,
+                pending: 0,
+                failed: 0,
+                cancelled: false
+            }
+        );
+        let proposals: Vec<String> = publication
+            .proposals()
+            .await
+            .unwrap()
+            .iter()
+            .map(describe)
+            .collect();
+        assert_eq!(
+            proposals,
+            [
+                "title Bagatelles, Rondos and Other Shorter Works for Piano",
+                "publisher Dover Publications",
+                "year 1987",
+                "cover https://covers.openlibrary.org/b/id/310277-M.jpg",
+                "contributor Ludwig van Beethoven author",
+            ]
         );
     }
 

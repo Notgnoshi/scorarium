@@ -582,7 +582,7 @@ fn new_entry(
             id: format!("works-{key}-{field}"),
             refusal: refusals.of(&name).map(str::to_owned),
             name,
-            url: format!("/api/library/{library}/suggest/{suggests}"),
+            urls: vec![format!("/api/library/{library}/suggest/{suggests}")],
             placeholder: placeholder.to_owned(),
             value: value.to_owned(),
             picked: None,
@@ -776,7 +776,7 @@ impl SequenceDialog {
         let field = |field: &str, suggests: &str, placeholder: &str, value: &str| Typeahead {
             id: format!("sequence-{field}"),
             name: field.to_owned(),
-            url: format!("/api/library/{library}/suggest/{suggests}"),
+            urls: vec![format!("/api/library/{library}/suggest/{suggests}")],
             placeholder: placeholder.to_owned(),
             value: value.to_owned(),
             picked: None,

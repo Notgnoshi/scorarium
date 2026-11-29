@@ -176,6 +176,8 @@ pub fn router(engine: Engine, settings: Settings) -> Router {
             Router::new()
                 .route("/search", get(api::search::get))
                 .route("/import/candidates", get(api::import::candidates))
+                .route("/match/{kind}/dialog", get(api::find_match::dialog))
+                .route("/match/{kind}/results", get(api::find_match::results))
                 .route("/library/{id}/suggest/{field}", get(api::suggest::get))
                 .route(
                     "/library/{id}/publication/{publication}/contents/sequence/dialog",

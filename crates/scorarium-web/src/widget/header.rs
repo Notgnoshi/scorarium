@@ -45,7 +45,7 @@ impl Header {
         Typeahead {
             id: "q".to_owned(),
             name: "q".to_owned(),
-            url: "/api/search".to_owned(),
+            urls: vec!["/api/search".to_owned()],
             placeholder: "Search...".to_owned(),
             value: self.query.clone(),
             picked: None,

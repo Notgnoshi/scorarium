@@ -1,5 +1,6 @@
 pub mod contents;
 pub mod covers;
+pub mod find_match;
 pub mod import;
 mod query;
 pub mod review;

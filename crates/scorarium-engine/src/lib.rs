@@ -5,6 +5,7 @@ pub mod contributor;
 pub mod duplicate;
 pub mod enrich;
 pub mod entity;
+pub mod external;
 pub mod holding;
 pub mod library;
 pub mod link;

@@ -233,6 +233,17 @@ fieldset.box > legend {
     flex: 0 0 4rem;
 }
 
+/* Hold the width steady while each tab waits for its results. */
+.match-dialog {
+    width: 100%;
+    max-width: 44rem;
+}
+
+.match-dialog .tab-content {
+    max-height: 60vh;
+    overflow-y: auto;
+}
+
 /* Show every enabled drop zone while a file or link is dragged over the page. */
 [data-file-input]:not([data-state="empty"]) > [data-file-empty],
 [data-file-input]:not([data-state="busy"]) > [data-file-busy],

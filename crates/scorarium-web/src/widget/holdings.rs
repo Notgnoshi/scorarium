@@ -213,7 +213,7 @@ fn location_input(library: LibraryId, key: &str, location: &str) -> Typeahead {
     Typeahead {
         id,
         name: format!("holding[{key}][location]"),
-        url: format!("/api/library/{library}/suggest/location"),
+        urls: vec![format!("/api/library/{library}/suggest/location")],
         placeholder: "Location".to_owned(),
         value: location.to_owned(),
         picked: None,

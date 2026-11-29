@@ -1,0 +1,14 @@
+https://openlibrary.org/search.json?q=bagatelles+rondos+edition_count%3A%5B1+TO+*%5D&offset=0&limit=2&fields=key%2Ctitle%2Csubtitle%2Cauthor_name%2Cauthor_key%2Cfirst_publish_year%2Ccover_i%2Ceditions%2Ceditions.key%2Ceditions.isbn%2Ceditions.publisher%2Ceditions.publish_date%2Ceditions.title%2Ceditions.subtitle%2Ceditions.cover_i
+
+200
+server: nginx/1.30.8
+date: Sun, 29 Nov 2026 19:20:58 GMT
+content-type: application/json
+content-length: 1127
+connection: keep-alive
+vary: Origin, Accept-Encoding
+x-served-by: FastAPI
+server-timing: total;dur=217.8, solr;dur=195.0;desc="1 call"
+referrer-policy: no-referrer-when-downgrade
+
+{"numFound":16,"start":0,"numFoundExact":true,"num_found":16,"documentation_url":"https://openlibrary.org/dev/docs/api/search","q":"bagatelles rondos edition_count:[1 TO *]","offset":0,"docs":[{"author_key":["OL7705493A"],"author_name":["Ludwig van Beethoven"],"first_publish_year":2013,"key":"/works/OL27997815W","title":"Bagatelles, Rondos and Other Shorter Works for Piano","editions":{"numFound":1,"start":0,"numFoundExact":true,"docs":[{"key":"/books/OL38281852M","title":"Bagatelles, Rondos and Other Shorter Works for Piano","publisher":["Dover Publications, Incorporated"],"publish_date":["2013"],"isbn":["9781306324717","1306324718"]}]}},{"author_key":["OL127077A"],"author_name":["Ludwig van Beethoven"],"cover_i":310277,"first_publish_year":1987,"key":"/works/OL1258206W","title":"Bagatelles, Rondos and Other Shorter Works for Piano","editions":{"numFound":1,"start":0,"numFoundExact":true,"docs":[{"key":"/books/OL7636066M","title":"Bagatelles, Rondos and Other Shorter Works for Piano","cover_i":310277,"publisher":["Dover Publications"],"publish_date":["July 1, 1987"],"isbn":["9780486253923","0486253929"]}]}}]}

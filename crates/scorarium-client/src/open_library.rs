@@ -7,9 +7,12 @@ use serde::Deserialize;
 use url::Url;
 
 use crate::rate_limited_client::{Limits, RateLimitedClient};
-use crate::{Priority, UserAgent};
+use crate::{Priority, SearchResults, UserAgent};
 
 const BASE: &str = "https://openlibrary.org/";
+
+/// only what [AuthorSearchHit] uses
+const AUTHOR_SEARCH_FIELDS: &str = "key,name,birth_date,death_date,work_count,top_work";
 
 /// only what [WorkHit], [AuthorHit], and [EditionHit] use
 const SEARCH_FIELDS: &str = "key,title,subtitle,author_name,author_key,first_publish_year,cover_i,editions,editions.key,editions.isbn,editions.publisher,editions.publish_date,editions.title,editions.subtitle,editions.cover_i";
@@ -94,19 +97,21 @@ impl<'a> OpenLibrary<'a> {
         Ok(raw.map(|raw| raw.entries.into_iter().map(Edition::from).collect()))
     }
 
-    /// Search-as-you-type candidates for a title.
+    /// Search for works that have an edition and match `query` in any field
     ///
     /// Deciding when a query is long enough to be worth sending, and debouncing keystrokes, is the
-    /// caller's responsibility.
-    pub async fn search_title(
+    /// responsibility of the caller.
+    pub async fn search_works(
         &self,
-        title: &str,
+        query: &str,
+        offset: usize,
         limit: usize,
         priority: Priority,
-    ) -> eyre::Result<Vec<WorkHit>> {
+    ) -> eyre::Result<SearchResults<WorkHit>> {
         let mut url = url(["search.json"])?;
         url.query_pairs_mut()
-            .append_pair("title", title)
+            .append_pair("q", &format!("{} edition_count:[1 TO *]", escape(query)))
+            .append_pair("offset", &offset.to_string())
             .append_pair("limit", &limit.to_string())
             .append_pair("fields", SEARCH_FIELDS);
 
@@ -115,8 +120,113 @@ impl<'a> OpenLibrary<'a> {
             .get_json(url.clone(), HeaderMap::new(), priority)
             .await?
             .ok_or_else(|| eyre!("GET {url} responded 404"))?;
-        Ok(results.docs.into_iter().map(WorkHit::from).collect())
+        Ok(SearchResults {
+            hits: results.docs.into_iter().map(WorkHit::from).collect(),
+            total: results.num_found,
+        })
     }
+
+    /// Search for authors whose names match `query`
+    pub async fn search_authors(
+        &self,
+        query: &str,
+        offset: usize,
+        limit: usize,
+        priority: Priority,
+    ) -> eyre::Result<SearchResults<AuthorSearchHit>> {
+        let mut url = url(["search", "authors.json"])?;
+        url.query_pairs_mut()
+            .append_pair("q", query)
+            .append_pair("offset", &offset.to_string())
+            .append_pair("limit", &limit.to_string())
+            .append_pair("fields", AUTHOR_SEARCH_FIELDS);
+
+        let results: RawAuthorSearch = self
+            .client
+            .get_json(url.clone(), HeaderMap::new(), priority)
+            .await?
+            .ok_or_else(|| eyre!("GET {url} responded 404"))?;
+        Ok(SearchResults {
+            hits: results
+                .docs
+                .into_iter()
+                .map(AuthorSearchHit::from)
+                .collect(),
+            total: results.num_found,
+        })
+    }
+}
+
+/// An author that matched a search
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct AuthorSearchHit {
+    /// "OL364508A"
+    pub olid: String,
+    pub name: String,
+    pub birth_date: Option<String>,
+    pub death_date: Option<String>,
+    pub work_count: Option<u32>,
+    pub top_work: Option<String>,
+}
+
+/// Get the URL of an author's photo, which answers 404 when the author has none
+pub fn author_photo_url(olid: &str) -> Url {
+    Url::parse(&format!(
+        "https://covers.openlibrary.org/a/olid/{olid}-M.jpg?default=false"
+    ))
+    .expect("a literal URL with an OLID")
+}
+
+#[derive(Deserialize)]
+struct RawAuthorSearch {
+    #[serde(rename = "numFound")]
+    num_found: usize,
+    #[serde(default)]
+    docs: Vec<RawAuthorSearchHit>,
+}
+
+#[derive(Deserialize)]
+struct RawAuthorSearchHit {
+    key: String,
+    name: String,
+    birth_date: Option<String>,
+    death_date: Option<String>,
+    work_count: Option<u32>,
+    top_work: Option<String>,
+}
+
+impl From<RawAuthorSearchHit> for AuthorSearchHit {
+    fn from(raw: RawAuthorSearchHit) -> Self {
+        AuthorSearchHit {
+            olid: raw.key,
+            name: raw.name,
+            birth_date: raw.birth_date,
+            death_date: raw.death_date,
+            work_count: raw.work_count,
+            top_work: raw.top_work,
+        }
+    }
+}
+
+/// Escape search syntax the way Open Library's `fully_escape_query` does.
+///
+/// Unescaped syntax makes the search answer HTTP 500 once the edition filter is appended. Unlike
+/// `fully_escape_query`, this also escapes `*`, which would otherwise be a wildcard that inflates
+/// the total.
+fn escape(query: &str) -> String {
+    const SPECIAL: &str = "[](){}:\"-+?~^/\\,'*";
+    let escaped: String = query
+        .chars()
+        .flat_map(|c| SPECIAL.contains(c).then_some('\\').into_iter().chain([c]))
+        .collect();
+    escaped
+        .split(' ')
+        .map(|word| match word {
+            "AND" | "OR" | "NOT" => word.to_lowercase(),
+            _ => word.to_string(),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// One printing of a book, as Open Library records it.
@@ -294,6 +404,8 @@ struct RawKey {
 
 #[derive(Deserialize)]
 struct RawSearch {
+    #[serde(rename = "numFound")]
+    num_found: usize,
     #[serde(default)]
     docs: Vec<RawWorkHit>,
 }
@@ -421,9 +533,9 @@ impl From<RawAuthor> for Author {
 mod tests {
     use http::StatusCode;
 
-    use super::AuthorHit;
+    use super::{AuthorHit, AuthorSearchHit};
     use crate::fake::FakeTransport;
-    use crate::{Client, Outcome, Priority, UserAgent};
+    use crate::{Client, Outcome, Priority, SearchResults, UserAgent};
 
     fn client() -> Client {
         let user_agent = UserAgent::new(Some("Notgnoshi@gmail.com"));
@@ -522,17 +634,19 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_title_search_returns_candidates_with_their_authors_inline() {
+    async fn a_work_search_returns_hits_with_their_authors_inline() {
         let client = client();
 
-        let hits = client
+        let page = client
             .open_library()
-            .search_title("bagatelles rondos", 5, Priority::Interactive)
+            .search_works("bagatelles rondos", 0, 5, Priority::Interactive)
             .await
             .unwrap();
 
-        assert_eq!(hits.len(), 2);
-        let hit = hits
+        assert_eq!(page.hits.len(), 5);
+        assert_eq!(page.total, 16);
+        let hit = page
+            .hits
             .iter()
             .find(|hit| hit.olid == "OL1258206W")
             .expect("the Dover printing's work");
@@ -567,16 +681,88 @@ mod tests {
     }
 
     #[tokio::test]
-    async fn a_title_search_that_matches_nothing_is_empty() {
+    async fn a_work_search_that_matches_nothing_is_empty() {
         let client = client();
 
-        let hits = client
+        let page = client
             .open_library()
-            .search_title("zzqx wobblegromp fnargle", 5, Priority::Interactive)
+            .search_works("zzqx wobblegromp fnargle", 0, 5, Priority::Interactive)
             .await
             .unwrap();
 
-        assert!(hits.is_empty(), "{hits:?}");
+        assert_eq!(
+            page,
+            SearchResults {
+                hits: vec![],
+                total: 0
+            }
+        );
+    }
+
+    #[tokio::test]
+    async fn a_work_search_survives_search_syntax_in_its_text() {
+        let page = client()
+            .open_library()
+            .search_works(r#"what is "art ("#, 0, 1, Priority::Interactive)
+            .await
+            .unwrap();
+
+        assert_eq!(page.hits.len(), 1);
+    }
+
+    #[tokio::test]
+    async fn a_work_search_pages_by_offset() {
+        let client = client();
+        let open_library = client.open_library();
+
+        let first = open_library
+            .search_works("bagatelles rondos", 0, 2, Priority::Interactive)
+            .await
+            .unwrap();
+        let second = open_library
+            .search_works("bagatelles rondos", 1, 1, Priority::Interactive)
+            .await
+            .unwrap();
+
+        assert_eq!(second.hits, first.hits[1..]);
+        assert_eq!(second.total, first.total);
+    }
+
+    #[tokio::test]
+    async fn an_author_search_returns_hits_with_their_top_work() {
+        let page = client()
+            .open_library()
+            .search_authors("clara schumann", 0, 2, Priority::Interactive)
+            .await
+            .unwrap();
+
+        assert_eq!(
+            page,
+            SearchResults {
+                hits: vec![
+                    AuthorSearchHit {
+                        olid: "OL364508A".to_string(),
+                        name: "Clara Schumann".to_string(),
+                        birth_date: Some("1819".to_string()),
+                        death_date: Some("1896".to_string()),
+                        work_count: Some(36),
+                        top_work: Some("Correspondence".to_string()),
+                    },
+                    AuthorSearchHit {
+                        olid: "OL5100814A".to_string(),
+                        name: "Clara Schumann".to_string(),
+                        birth_date: None,
+                        death_date: None,
+                        work_count: Some(11),
+                        top_work: Some(
+                            "Clara Schumann, Ein K\u{fc}nstlerleben Nach Tageb\u{fc}chern Und Briefen; Volume 3"
+                                .to_string()
+                        ),
+                    },
+                ],
+                total: 10,
+            }
+        );
     }
 
     #[tokio::test]

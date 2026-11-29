@@ -13,22 +13,28 @@
         }
     };
 
-    const append = (list) => {
+    const append = (list, values = {}) => {
         const template = list.querySelector(":scope > template");
         const above = [...list.querySelectorAll(":scope > [data-list-entry]")].at(-1);
         appended += 1;
         const blank = template.innerHTML.replaceAll("__key__", `new${appended}`);
         template.insertAdjacentHTML("beforebegin", blank);
         const entry = template.previousElementSibling;
-        const repeated = [];
+        const filled = new Set();
         entry.querySelectorAll("[data-list-repeat] input").forEach((field) => {
             const source = above?.querySelector(`[name$="${field.name.match(/\[\w+\]$/)[0]}"]`);
             if (source) {
                 field.value = source.value;
-                repeated.push(field);
+                filled.add(field);
             }
         });
-        repeated.forEach((field) => field.dispatchEvent(new Event("change", { bubbles: true })));
+        for (const [key, value] of Object.entries(values)) {
+            entry.querySelectorAll(`[name$="[${key}]"]`).forEach((field) => {
+                field.value = value;
+                filled.add(field);
+            });
+        }
+        filled.forEach((field) => field.dispatchEvent(new Event("change", { bubbles: true })));
         const marked = [...entry.querySelectorAll("[autofocus]")];
         const field =
             marked.find((field) => field.value === "") ??
@@ -83,6 +89,8 @@
             append(list);
         }
     });
+
+    document.addEventListener("list:append", (event) => append(event.target, event.detail ?? {}));
 
     document.addEventListener("input", (event) => {
         const entry = event.target.closest?.("[data-list-undoable]");
