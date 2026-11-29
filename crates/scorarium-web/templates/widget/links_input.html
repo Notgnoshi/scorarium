@@ -32,7 +32,7 @@
         {% endif %}
     </li>
 {% endmacro %}
-<ul class="list-unstyled mb-0" data-list data-candidates="link">
+<ul id="links" class="list-unstyled mb-0" data-list data-candidates="link">
     {% for input in entries %}
         {% let key = loop.index0 %}
         {% call entry(key, input) %}
